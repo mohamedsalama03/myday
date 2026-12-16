@@ -92,7 +92,7 @@ test("seven steps fit the target widths with equal right-to-left choices", async
     await expectNoOverflow(page);
     await expect(page.locator('[aria-current="step"]:visible')).toHaveCount(1);
     if (width < 768) {
-      await expect(page.getByText("الخطوة ١ من ٧", { exact: true })).toBeInViewport();
+      await expect(page.getByText("الخطوة 1 من 7", { exact: true })).toBeInViewport();
       await expect(bride).toBeInViewport();
       await expect(button(page, "التالي")).toBeInViewport();
       await expect.poll(() => page.evaluate(() => {
@@ -100,6 +100,7 @@ test("seven steps fit the target widths with equal right-to-left choices", async
         return last.bottom <= document.querySelector("footer")!.getBoundingClientRect().top;
       })).toBe(true);
     } else {
+      await expect(nav.locator(".number")).toHaveText(["1", "2", "3", "4", "5", "6", "7"]);
       for (const label of progress) await expect(nav.getByText(label, { exact: true })).toBeVisible();
     }
   }
@@ -161,6 +162,7 @@ test("step validation focuses the first error and supports the keyboard", async 
   await expect(guests).toBeFocused();
   await expect(page.getByText("أدخلي عددًا صحيحًا من صفر فأكثر.")).toHaveCount(2);
   await guests.fill("٠");
+  await expect(guests).toHaveValue("0");
   await button(page, "التالي").press("Enter");
   await expect(children).toBeFocused();
   await children.fill("0");
@@ -177,7 +179,7 @@ test("step validation focuses the first error and supports the keyboard", async 
   await expect(group(page, majlis).getByText(required)).toHaveCount(0);
   await expect(group(page, suite).getByText(required)).toBeVisible();
   await button(page, "السابق").click();
-  await expect(guests).toHaveValue("٠");
+  await expect(guests).toHaveValue("0");
   await expect(children).toHaveValue("0");
   await advance(page, 2);
   await expect(radio(page, majlis, "نعم")).toBeChecked();
@@ -212,7 +214,10 @@ test("each child has an optional name and reducing the count preserves hidden dr
   const names = page.locator("input[name=childrenNames]:enabled:visible");
   await expect(names).toHaveCount(0);
   await count.fill("٢");
+  await expect(count).toHaveValue("2");
   await expect(names).toHaveCount(2);
+  await expect(names.first()).toHaveAccessibleName("الطفل 1");
+  await expect(names.last()).toHaveAccessibleName("الطفل 2");
   await names.first().fill("ريم");
   await names.last().fill("ليان");
   await count.fill("1");
@@ -231,6 +236,7 @@ test("each child has an optional name and reducing the count preserves hidden dr
   await expect(page.getByText(/ليان/)).toHaveCount(0);
   await edit(page, basics);
   await count.fill("۲");
+  await expect(count).toHaveValue("2");
   await expect(names.last()).toHaveValue("ليان");
   await names.first().fill("تعديل مؤقت");
   await button(page, "إلغاء التعديل").click();
@@ -248,6 +254,7 @@ test("each child has an optional name and reducing the count preserves hidden dr
   await count.fill("١٠");
   await button(page, "إظهار المزيد من الأسماء").click();
   await expect(names).toHaveCount(10);
+  await expect(names.last()).toHaveAccessibleName("الطفل 10");
   await names.last().fill("ندى");
   await button(page, save).click();
   await expect(stepTitle(page, 7)).toBeVisible();
@@ -286,6 +293,7 @@ test("completed steps reopen without losing earlier choices or photography detai
   await nav.getByRole("button", { name: /فقرات الحفل/ }).click();
   await expect(count).toBeFocused();
   await count.fill("١٧٥");
+  await expect(count).toHaveValue("175");
   await nav.getByRole("button", { name: /فقرات الحفل/ }).click();
   await expect(stepTitle(page, 4)).toBeFocused();
   await expect(studio).toHaveValue("عدسة الياسمين");
@@ -354,12 +362,16 @@ test("all affirmative choices show their drafts and all 33 fields follow the pap
       .toEqual(order[to - 2]);
     await expectNoOverflow(page);
     await next(page, to);
+    await expect(page.locator(".counter")).toHaveText(`الخطوة ${to} من 7`);
   }
 
   await page.locator('[name="brideName"]').fill("سارة");
   await page.locator('[name="weddingDate"]').fill("2028-06-18");
   await page.locator('[name="guestCount"]').fill("١٥٠");
+  await expect(page.locator('[name="guestCount"]')).toHaveValue("150");
+  await expect(page.locator(".date-display")).toHaveText("18 يونيو 2028");
   await page.locator('[name="childrenCount"]').fill("١");
+  await expect(page.locator('[name="childrenCount"]')).toHaveValue("1");
   await page.locator('[name="childrenNames"]').fill("ريم");
   await checkAndAdvance(2);
   await checkFollowUp(answers[0]);
@@ -388,6 +400,9 @@ test("all affirmative choices show their drafts and all 33 fields follow the pap
 
   await expect(page.locator(".review h3")).toHaveText(sections);
   await expect(page.locator(".review dd")).toHaveCount(33);
+  await expect(page.locator(".review [data-field=weddingDate] dd")).toHaveText("18 يونيو 2028");
+  await expect(page.locator(".review [data-field=guestCount] dd")).toHaveText("150");
+  await expect(page.locator(".review [data-field=childrenCount] dd")).toHaveText("1");
   const summary = await page.locator(".review [data-field]").evaluateAll(rows =>
     rows.map(row => row.getAttribute("data-field")),
   );
@@ -476,7 +491,7 @@ test("separate long notes expand, retain line breaks and edit independently", as
   await page.setViewportSize({ width: 360, height: 740 });
   await advance(page, 2);
   await advance(page, 3);
-  await expect(page.getByText("الخطوة ٣ من ٧", { exact: true })).toBeVisible();
+  await expect(page.getByText("الخطوة 3 من 7", { exact: true })).toBeVisible();
   await choose(page, hospitality, "نعم");
   for (const to of [4, 5, 6] as const) await advance(page, to);
   const bride = page.getByPlaceholder("اكتبي أي تفاصيل أو طلبات خاصة تهمّكِ في يوم الحفل");
@@ -501,7 +516,7 @@ test("separate long notes expand, retain line breaks and edit independently", as
   await expect(bride).toHaveValue(brideNote);
   await expect(general).toHaveValue(generalNote);
   await advance(page, 7);
-  await expect(page.getByText("الخطوة ٧ من ٧", { exact: true })).toBeVisible();
+  await expect(page.getByText("الخطوة 7 من 7", { exact: true })).toBeVisible();
   for (const note of [brideNote, generalNote]) {
     const answer = page.getByText(note, { exact: true });
     await expect(answer).toBeVisible();

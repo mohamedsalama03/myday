@@ -3,8 +3,14 @@ import { z } from "zod";
 const text = z.string().trim();
 const optionalText = text.transform(value => value || undefined).optional();
 export const countError = "أدخلي عددًا صحيحًا من صفر فأكثر.";
+
+// Accept digits from Arabic and Persian keyboards without changing free text.
+export function latinDigits(value: string) {
+  return value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
+}
+
 const count = text
-  .transform(value => value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)))
+  .transform(latinDigits)
   .refine(value => /^\d*$/.test(value) && Number.isSafeInteger(Number(value)), countError)
   .transform(value => value === "" ? undefined : Number(value));
 
@@ -259,8 +265,9 @@ export const steps = [
 
 export type Step = (typeof steps)[number]["id"];
 export type Section = (typeof sections)[number]["id"];
-export const numberFormat = new Intl.NumberFormat("ar-EG");
-export const dateFormat = new Intl.DateTimeFormat("ar-EG", {
+export const displayLocale = "ar-EG-u-nu-latn";
+export const numberFormat = new Intl.NumberFormat(displayLocale);
+export const dateFormat = new Intl.DateTimeFormat(displayLocale, {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });
 

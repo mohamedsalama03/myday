@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 import {
-  childCount, choices, dateFormat, followUp, groupsFor, labels, multiline, numberFormat,
+  childCount, choices, dateFormat, displayLocale, followUp, groupsFor, labels, latinDigits, multiline, numberFormat,
   placeholders, questions, validateField,
   type Draft, type FieldName, type OptionalChoice, type Question, type Section, type TextName,
 } from "./details";
@@ -131,6 +131,16 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
     name,
     value,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const input = event.currentTarget;
+      if (isCount) {
+        const normalized = latinDigits(input.value);
+        if (normalized !== input.value) {
+          // Each digit is replaced in place. Keep the caret when editing mid-number.
+          const { selectionStart, selectionEnd } = input;
+          input.value = normalized;
+          input.setSelectionRange(selectionStart, selectionEnd);
+        }
+      }
       onChange(event);
       if (error && !event.target.validity.badInput && validateField(name, event.target.value) === true) {
         clearErrors(name);
@@ -140,6 +150,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
     className: "text-field",
     autoComplete: "off",
     dir: isDate ? "rtl" : "auto",
+    lang: isDate || isCount ? displayLocale : undefined,
     disabled: inactive,
     placeholder: placeholders[name],
     "aria-invalid": Boolean(error),
