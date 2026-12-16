@@ -52,6 +52,13 @@ async function next(page: Page, to: typeof destinations[number]) {
 }
 
 async function advance(page: Page, to: typeof destinations[number]) {
+  if (to === 2) {
+    const defaults = { brideName: "سارة", weddingDate: "2028-06-18", guestCount: "150", childrenCount: "0" };
+    for (const [name, value] of Object.entries(defaults)) {
+      const input = page.locator("#" + name);
+      if (await input.inputValue() === "") await input.fill(value);
+    }
+  }
   await answerRemaining(page);
   await next(page, to);
 }
@@ -153,9 +160,30 @@ test("a smaller viewport leaves focused fields above the mobile actions", async 
 });
 
 test("step validation focuses the first error and supports the keyboard", async ({ page }) => {
+  const bride = page.locator("#brideName");
+  const date = page.locator("#weddingDate");
   const guests = page.locator('[name="guestCount"]');
   const children = page.locator('[name="childrenCount"]');
   for (const count of [guests, children]) await expect(count).toHaveAttribute("inputmode", "numeric");
+  await button(page, "التالي").press("Enter");
+  await expect(bride).toBeFocused();
+  for (const [input, message] of [
+    [bride, "أدخلي اسم العروس."],
+    [date, "اختاري تاريخ الحفل."],
+    [guests, "أدخلي عدد المعازيم."],
+    [children, "أدخلي عدد الأطفال."],
+  ] as const) {
+    await expect(input).toHaveJSProperty("required", true);
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAccessibleDescription(message);
+  }
+  await bride.fill("   ");
+  await button(page, "التالي").press("Enter");
+  await expect(bride).toBeFocused();
+  await bride.fill("سارة");
+  await button(page, "التالي").press("Enter");
+  await expect(date).toBeFocused();
+  await date.fill("2028-06-18");
   await guests.fill("-2");
   await children.fill("1.5");
   await button(page, "التالي").press("Enter");
@@ -179,6 +207,8 @@ test("step validation focuses the first error and supports the keyboard", async 
   await expect(group(page, majlis).getByText(required)).toHaveCount(0);
   await expect(group(page, suite).getByText(required)).toBeVisible();
   await button(page, "السابق").click();
+  await expect(bride).toHaveValue("سارة");
+  await expect(date).toHaveValue("2028-06-18");
   await expect(guests).toHaveValue("0");
   await expect(children).toHaveValue("0");
   await advance(page, 2);
@@ -209,56 +239,42 @@ test("step validation focuses the first error and supports the keyboard", async 
   await expect(group(page, decor).locator(":focus")).toHaveCount(1);
 });
 
-test("each child has an optional name and reducing the count preserves hidden drafts", async ({ page }) => {
+test("children count stays required during edits and never asks for names", async ({ page }) => {
   const count = page.locator('[name="childrenCount"]');
-  const names = page.locator("input[name=childrenNames]:enabled:visible");
-  await expect(names).toHaveCount(0);
+  const reviewedCount = page.locator(".review [data-field=childrenCount] dd");
+  async function expectNoNames() {
+    await expect(page.locator("[name=childrenNames], [data-field=childrenNames]")).toHaveCount(0);
+    await expect(page.getByText(/أسماء الأطفال|الطفل [0-9]+|إظهار المزيد من الأسماء/)).toHaveCount(0);
+  }
   await count.fill("٢");
   await expect(count).toHaveValue("2");
-  await expect(names).toHaveCount(2);
-  await expect(names.first()).toHaveAccessibleName("الطفل 1");
-  await expect(names.last()).toHaveAccessibleName("الطفل 2");
-  await names.first().fill("ريم");
-  await names.last().fill("ليان");
-  await count.fill("1");
-  await expect(names).toHaveCount(1);
-  await expect(names.first()).toHaveValue("ريم");
-  for (const empty of ["٠", ""]) {
-    await count.fill(empty);
-    await expect(names).toHaveCount(0);
-    await count.fill("2");
-    await expect(names.first()).toHaveValue("ريم");
-    await expect(names.last()).toHaveValue("ليان");
-  }
-  await count.fill("1");
+  await expect(count).not.toHaveAttribute("aria-controls", "children-names");
+  await expectNoNames();
   for (const to of destinations) await advance(page, to);
-  await expect(page.getByText("ريم", { exact: true })).toBeVisible();
-  await expect(page.getByText(/ليان/)).toHaveCount(0);
+  await expect(reviewedCount).toHaveText("2");
+  await expectNoNames();
   await edit(page, basics);
-  await count.fill("۲");
   await expect(count).toHaveValue("2");
-  await expect(names.last()).toHaveValue("ليان");
-  await names.first().fill("تعديل مؤقت");
+  await count.fill("");
+  await button(page, save).click();
+  await expect(count).toBeFocused();
+  await expect(count).toHaveAccessibleDescription("أدخلي عدد الأطفال.");
   await button(page, "إلغاء التعديل").click();
+  await expect(reviewedCount).toHaveText("2");
   await edit(page, basics);
-  await expect(count).toHaveValue("1");
-  await expect(names.first()).toHaveValue("ريم");
-  await count.fill("0");
+  await count.fill("۱۰");
+  await expect(count).toHaveValue("10");
+  await expectNoNames();
   await button(page, save).click();
-  await expect(page.getByText(/ريم|ليان|أسماء الأطفال/)).toHaveCount(0);
+  await expect(reviewedCount).toHaveText("10");
+  await expectNoNames();
   await edit(page, basics);
-  await count.fill("3");
-  await expect(names).toHaveCount(3);
-  await expect(names.nth(1)).toHaveValue("ليان");
-  await expect(names.last()).toHaveValue("");
-  await count.fill("١٠");
-  await button(page, "إظهار المزيد من الأسماء").click();
-  await expect(names).toHaveCount(10);
-  await expect(names.last()).toHaveAccessibleName("الطفل 10");
-  await names.last().fill("ندى");
+  await expect(count).toHaveValue("10");
+  await count.fill("٠");
+  await expect(count).toHaveValue("0");
   await button(page, save).click();
-  await expect(stepTitle(page, 7)).toBeVisible();
-  await expect(page.locator(".review [data-field=childrenNames] dd")).toHaveText("ريم\nليان\nندى");
+  await expect(reviewedCount).toHaveText("0");
+  await expectNoNames();
 });
 
 test("completed steps reopen without losing earlier choices or photography details", async ({ page }) => {
@@ -325,10 +341,10 @@ test("all eight negative answers survive review and preview stays local", async 
   expect(writes).toEqual([]);
 });
 
-test("all affirmative choices show their drafts and all 33 fields follow the paper inventory", async ({ page }) => {
-  // Include one occurrence per radio pair and one child to detect duplicate controls.
+test("all affirmative choices show their drafts and all 32 fields follow the wizard order", async ({ page }) => {
+  // Include one occurrence per radio pair to detect duplicate controls.
   const order = [
-    ["brideName", "weddingDate", "guestCount", "childrenCount", "childrenNames"],
+    ["brideName", "weddingDate", "guestCount", "childrenCount"],
     ["useMensMajlis", "mensMajlisDetails", "useBridalSuite", "preventPhotography"],
     ["dinnerCompany", "hasDinnerSupervisor", "dinnerSupervisorName", "wantsHospitality", "hospitalityDetails",
       "juiceCompany", "sweets", "cake", "chocolateDetails", "chocolateService"],
@@ -372,7 +388,6 @@ test("all affirmative choices show their drafts and all 33 fields follow the pap
   await expect(page.locator(".date-display")).toHaveText("18 يونيو 2028");
   await page.locator('[name="childrenCount"]').fill("١");
   await expect(page.locator('[name="childrenCount"]')).toHaveValue("1");
-  await page.locator('[name="childrenNames"]').fill("ريم");
   await checkAndAdvance(2);
   await checkFollowUp(answers[0]);
   await checkAndAdvance(3);
@@ -399,7 +414,7 @@ test("all affirmative choices show their drafts and all 33 fields follow the pap
   await checkAndAdvance(7);
 
   await expect(page.locator(".review h3")).toHaveText(sections);
-  await expect(page.locator(".review dd")).toHaveCount(33);
+  await expect(page.locator(".review dd")).toHaveCount(32);
   await expect(page.locator(".review [data-field=weddingDate] dd")).toHaveText("18 يونيو 2028");
   await expect(page.locator(".review [data-field=guestCount] dd")).toHaveText("150");
   await expect(page.locator(".review [data-field=childrenCount] dd")).toHaveText("1");

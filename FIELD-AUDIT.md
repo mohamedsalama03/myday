@@ -1,10 +1,10 @@
 # MY DAY Events Hall · Field comparison
 
-The five-step and seven-step forms each have **33 distinct answer keys**. Both cover 28 answers from the two paper pages and five optional follow-ups. Review moves from step 5 to step 7. It reads the same answers in the order below and offers one edit action per section.
+The seven-step form has **32 distinct answer keys** covering 27 answers from the two paper pages and 5 optional follow-ups. The approved change to the children’s question retains only the count. Review moves from step 5 to step 7 and follows the order below, with one edit action per section.
 
 | Step | Previous wizard | New wizard | New review section | Possible answers |
 | --- | --- | --- | --- | ---: |
-| 1 | الفرقة والفنان | لنبدأ بتفاصيل حفل زفافكِ | البيانات الأساسية | 5 |
+| 1 | الفرقة والفنان | لنبدأ بتفاصيل حفل زفافكِ | البيانات الأساسية | 4 |
 | 2 | ترتيبات المجلس والعشاء | ترتيبات القاعة | تجهيزات القاعة والخصوصية | 4 |
 | 3 | الضيافة والديكور | العشاء والضيافة | العشاء والضيافة | 10 |
 | 4 | لمستكِ الخاصة | التصوير وفقرات الحفل | التصوير والبرنامج الفني | 5 |
@@ -14,17 +14,16 @@ The five-step and seven-step forms each have **33 distinct answer keys**. Both c
 
 ## Field inventory in new display order
 
-**Paper A** begins with اسم العروسة and supplies 20 answers. Its children’s line has a count and names. Its chocolate line has a description and a serving choice. **Paper B** begins with اسم الفرقة and supplies eight answers, including two separate notes. **Digital** identifies the five additional fields already present in the five-step wizard. Printed labels are normalized for spacing and spelling.
+**Paper A** begins with اسم العروسة and supplies 19 answers. The paper asks for a child count and names on one line. The revised form collects only the count. The chocolate line retains a description and a serving choice. **Paper B** begins with اسم الفرقة and supplies 8 answers, including two separate notes. **Digital** identifies the 5 additional fields already present in the five-step wizard. Printed labels are normalized for spacing and spelling.
 
-Priority explains the order within a section. Only the eight yes/no questions require an answer. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
+Priority explains the order within a section. The 4 event details in step 1 and the 8 yes/no questions are required. All other fields are optional. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
 
 | Field name | Previous step | New step | Priority | Conditional behavior | Input | Required? | Paper field | JSON key |
 | --- | ---: | ---: | --- | --- | --- | --- | --- | --- |
-| اسم العروس | 1 | 1 | Essential | Always visible | Text | No | A · اسم العروسة | `brideName` |
-| تاريخ الحفل | 1 | 1 | Essential | Always visible | Date | No | A · التاريخ | `weddingDate` |
-| عدد المعازيم | 1 | 1 | Essential | Independent of child count | Integer | No | A · عدد المعازيم | `guestCount` |
-| عدد الأطفال | 2 | 1 | Essential | A positive count reveals names | Integer | No | A · عدد الأطفال والأسماء | `childrenCount` |
-| أسماء الأطفال | 2 | 1 | Conditional detail | Only for a positive count, one input per child | Repeated text | No | A · عدد الأطفال والأسماء | `childrenNames` |
+| اسم العروس | 1 | 1 | Essential | Enter a nonblank name | Text | Yes | A · اسم العروسة | `brideName` |
+| تاريخ الحفل | 1 | 1 | Essential | Select a valid date | Date | Yes | A · التاريخ | `weddingDate` |
+| عدد المعازيم | 1 | 1 | Essential | Independent of child count, accepts 0 | Integer | Yes | A · عدد المعازيم | `guestCount` |
+| عدد الأطفال | 2 | 1 | Essential | Count only, accepts 0 | Integer | Yes | A · عدد الأطفال والأسماء | `childrenCount` |
 | هل ترغبين في استخدام مجلس الرجال؟ | 2 | 2 | Operational | نعم reveals arrangements | Yes/no | Yes | B · مجلس الرجال تريد استعماله | `useMensMajlis` |
 | ترتيبات مجلس الرجال | 2 | 2 | Conditional detail | Only when the majlis is requested | Multiline | No | Digital | `mensMajlisDetails` |
 | هل ترغبين في استعمال سويت العرسان؟ | 2 | 2 | Operational | Independent of the majlis | Yes/no | Yes | A · استعمال سويت العرسان | `useBridalSuite` |
@@ -56,23 +55,22 @@ Priority explains the order within a section. Only the eight yes/no questions re
 
 ## Draft, review and submission rules
 
-- **Children.** Reducing the count hides extra names and excludes them from review and submission. Raising the count restores the names in the current draft. A blank or zero count hides all names. Visible names share the existing `childrenNames` string, separated by line breaks.
-- **Dates and counts.** The date uses YYYY-MM-DD. The handwritten annotation on the photograph has no confirmed policy wording, so the form makes no booking or cancellation commitment. Both counts accept Arabic or Latin digits and preserve zero as an integer.
+- **Dates and counts.** The date uses YYYY-MM-DD. The handwritten annotation on the photograph has no confirmed policy wording, so the form makes no booking or cancellation commitment. Both counts require non-negative integers. The form accepts Arabic or Latin digits, displays Western digits and preserves 0 in review and submission.
 - **Decisions.** All eight questions start unanswered. نعم maps to `true` and لا maps to `false`. For the five conditional details, لا hides the answer and excludes it from submission. Selecting نعم again restores the draft.
 - **Optional answers.** Empty `bandName`, `brideNotes` and `generalNotes` remain empty strings in JSON. Other empty optional values are omitted. Notes retain internal line breaks. Hints never become answers.
-- **Editing.** The current visit’s draft keeps the existing keys and stays in memory. Saving returns to the edited section. Cancelling restores the pre-edit values, including hidden details. The five-step version had no persistent drafts to migrate.
+- **Editing.** The current visit’s draft stays in memory. Saving returns to the edited section. Cancelling restores the pre-edit values, including hidden details. The five-step version had no persistent drafts to migrate.
 - **Delivery.** The [schema](app/details.ts) supplies the data for [review](app/review.tsx) and [submission](app/submission.ts). Local preview sends no answers to the hall.
 
-## Verification
+## Verification guide
 
-The previous and current schemas have the same 33 keys and identical draft defaults. A fully populated run matched the order in this table across all seven steps at widths of 360, 390, 430, 768, 1366, 1440 and 1920 pixels. With eight negative decisions and no children, review showed 27 rows. With all follow-ups and two children, review showed 33.
+Expect 27 review rows with all 8 decisions set to لا and 32 with every follow-up visible. A positive child count changes only the displayed count.
 
-The production build, type check, lint and all 57 browser tests passed. The [journey tests](tests/journey.spec.ts) cover step validation, draft restoration and all six review edits. The [submission tests](tests/receipt.spec.ts) compare complete JSON requests using simulated responses. The [entrance tests](tests/entrance.spec.ts) check initial loading, refresh, reduced motion, interrupted startup and navigation without replay.
+Use the [journey tests](tests/journey.spec.ts) for step validation, draft restoration and all 6 review edits. The [submission tests](tests/receipt.spec.ts) compare complete JSON requests using simulated responses. The [entrance tests](tests/entrance.spec.ts) check initial loading, refresh, reduced motion, interrupted startup and navigation without replay.
 
 | View | Phone | Desktop |
 | --- | --- | --- |
 | First screen | [360 px](screenshots/mobile-360.png) | [1366 px](screenshots/desktop-1366.png) |
-| Two children | [Phone](screenshots/mobile-event.png) | [Desktop](screenshots/desktop-event.png) |
+| Required event details | [Phone](screenshots/mobile-event.png) | [Desktop](screenshots/desktop-event.png) |
 | All six review sections | [Phone](screenshots/mobile-review.png) | [Desktop](screenshots/desktop-review.png) |
 
-Mobile keyboard checks used a reduced browser viewport. The [project guide](README.md) includes screenshots for every step and explains how to connect the hall’s receiving service.
+Mobile keyboard checks simulate a reduced browser viewport. The [project guide](README.md) includes screenshots for every step and explains how to connect the hall’s receiving service.

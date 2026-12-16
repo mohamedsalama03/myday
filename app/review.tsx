@@ -27,7 +27,6 @@ export default function Review({ details, onEdit }: Props) {
     <div className="review">
       {sections.map(({ id, summary: title }) => {
         const visible = fieldsFor(id).flatMap(name => {
-          if (name === "childrenNames" && !details.childrenCount) return [];
           const extra = followUp(name);
           return extra && details[name] === true ? [name, extra] : [name];
         });

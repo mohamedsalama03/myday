@@ -9,7 +9,6 @@ const fields = {
   promo: "مقطع قصير قبل الدخول",
   dinnerCompany: "مطبخ تجريبي",
   childrenCount: 2,
-  childrenNames: "ريم\nندى",
   juiceCompany: "مذاق الفواكه",
   sweets: "حلويات باللوز",
   cake: "كعكة بالفانيلا",
@@ -83,11 +82,8 @@ async function reviewDetails(page: Page, answers: typeof allYes, choices = servi
   await fill("weddingDate");
   await fill("guestCount");
   await fill("childrenCount");
-  const names = page.locator('input[name="childrenNames"]');
-  await expect(names).toHaveCount(fields.childrenCount);
-  for (const [index, child] of fields.childrenNames.split("\n").entries()) {
-    await names.nth(index).fill(child);
-  }
+  await expect(page.locator('[name="childrenNames"]')).toHaveCount(0);
+  await expect(page.getByText("أسماء الأطفال")).toHaveCount(0);
   await button(page, "التالي").click();
 
   await withDraft("useMensMajlis", "mensMajlisDetails");
@@ -125,6 +121,8 @@ async function reviewDetails(page: Page, answers: typeof allYes, choices = servi
   await button(page, "مراجعة التفاصيل").click();
   await expect(button(page, "إرسال التفاصيل")).toBeVisible();
   await expect(button(page, "معاينة الإرسال")).toHaveCount(0);
+  await expect(page.locator('[data-field="childrenCount"] dd')).toHaveText(String(fields.childrenCount));
+  await expect(page.locator('[data-field="childrenNames"]')).toHaveCount(0);
 }
 
 async function expectRetry(page: Page) {
@@ -179,7 +177,10 @@ test("all yes, one pending request at a time, then a retry with every answer int
     expect(request.method()).toBe("POST");
     expect(request.url()).toBe(new URL("/api/wedding-details", page.url()).href);
     expect(request.headers()["content-type"]).toContain("application/json");
-    expect(request.postDataJSON()).toEqual({ ...fields, ...drafts, ...allYes, ...services });
+    const payload = request.postDataJSON();
+    expect(Object.keys(payload)).toHaveLength(32);
+    expect(payload).not.toHaveProperty("childrenNames");
+    expect(payload).toStrictEqual({ ...fields, ...drafts, ...allYes, ...services });
   }
 });
 
@@ -222,29 +223,29 @@ test("editing the last yes to no removes every hidden draft from review and subm
 });
 
 for (const count of [1, 0]) {
-  test(`reducing the child count to ${count} removes hidden names from review and JSON`, async ({ page }) => {
+  test(`editing the child count to ${count} changes only the count in review and JSON`, async ({ page }) => {
     let payload: unknown;
     await page.route("**/api/wedding-details*", async route => {
       payload = route.request().postDataJSON();
       await route.fulfill({ status: 200, json: { received: true } });
     });
-    const { childrenNames, ...rest } = fields;
-    const [first, second] = childrenNames.split("\n");
     await reviewDetails(page, allNo);
-    await expect(page.getByText(second)).toBeVisible();
     await button(page, "تعديل البيانات الأساسية").click();
-    await page.locator('input[name="childrenCount"]').fill(count ? "١" : "٠");
-    await expect(page.locator('input[name="childrenNames"]:visible')).toHaveCount(count);
+    const children = page.locator('input[name="childrenCount"]');
+    await children.fill("");
+    await button(page, "حفظ التعديل والعودة للمراجعة").click();
+    await expect(children).toBeFocused();
+    await expect(children).toHaveAttribute("aria-invalid", "true");
+    expect(payload).toBeUndefined();
+    await children.fill(count ? "١" : "٠");
+    await expect(page.locator('[name="childrenNames"]')).toHaveCount(0);
     await button(page, "حفظ التعديل والعودة للمراجعة").click();
     await expect(button(page, "إرسال التفاصيل")).toBeVisible();
-    await expect(page.getByText(second)).toHaveCount(0);
-    if (count) await expect(page.getByText(first)).toBeVisible();
-    else await expect(page.getByText(first)).toHaveCount(0);
+    await expect(page.locator('[data-field="childrenCount"] dd')).toHaveText(String(count));
+    await expect(page.getByText("أسماء الأطفال")).toHaveCount(0);
     await button(page, "إرسال التفاصيل").click();
     await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
-    expect(payload).toStrictEqual({
-      ...rest, ...allNo, ...services, childrenCount: count,
-      ...(count ? { childrenNames: first } : {}),
-    });
+    expect(payload).not.toHaveProperty("childrenNames");
+    expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, childrenCount: count });
   });
 }

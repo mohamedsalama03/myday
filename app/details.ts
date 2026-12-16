@@ -9,15 +9,19 @@ export function latinDigits(value: string) {
   return value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
 }
 
-const count = text
-  .transform(latinDigits)
-  .refine(value => /^\d*$/.test(value) && Number.isSafeInteger(Number(value)), countError)
-  .transform(value => value === "" ? undefined : Number(value));
-
-export function childCount(value: string) {
-  const result = count.safeParse(value);
-  return result.success ? result.data ?? 0 : 0;
+function requiredCount(message: string) {
+  return text.min(1, message)
+    .transform(latinDigits)
+    .refine(value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)), countError)
+    .transform(Number);
 }
+
+export const requiredBasics = {
+  brideName: text.min(1, "أدخلي اسم العروس."),
+  weddingDate: text.min(1, "اختاري تاريخ الحفل.").pipe(z.iso.date({ error: "أدخلي تاريخًا صحيحًا." })),
+  guestCount: requiredCount("أدخلي عدد المعازيم."),
+  childrenCount: requiredCount("أدخلي عدد الأطفال."),
+};
 
 export const questions = {
   hasArtist: "هل يوجد فنان في الحفل؟",
@@ -38,12 +42,10 @@ export const choices = {
 export type OptionalChoice = keyof typeof choices;
 
 const formSchema = z.object({
+  ...requiredBasics,
   bandName: text,
   hasArtist: z.boolean(),
   artistName: optionalText,
-  brideName: optionalText,
-  weddingDate: z.union([z.literal(""), z.iso.date()]).transform(value => value || undefined),
-  guestCount: count,
   photographyCompany: optionalText,
   promo: optionalText,
   preventPhotography: z.boolean(),
@@ -53,8 +55,6 @@ const formSchema = z.object({
   dinnerSupervisorName: optionalText,
   dinnerCompany: optionalText,
   useBridalSuite: z.boolean(),
-  childrenCount: count,
-  childrenNames: z.string().optional(),
   wantsHospitality: z.boolean(),
   hospitalityDetails: optionalText,
   wantsCustomDecor: z.boolean(),
@@ -97,12 +97,6 @@ export const detailsSchema = formSchema.transform(data => {
   for (const key of Object.keys(followUps) as (keyof typeof followUps)[]) {
     if (!data[key]) delete data[followUps[key]];
   }
-  // Keep empty rows in the draft so names stay at the same index when
-  // the count changes. Send the active names through the original string key.
-  const names = data.childrenNames?.split(/\r?\n/).slice(0, data.childrenCount ?? 0)
-    .map(value => value.trim()).filter(Boolean).join("\n");
-  if (names) data.childrenNames = names;
-  else delete data.childrenNames;
   return data;
 });
 export type Details = z.output<typeof detailsSchema>;
@@ -113,7 +107,7 @@ export const emptyDraft: Draft = {
   photographyCompany: "", promo: "", preventPhotography: null,
   useMensMajlis: null, mensMajlisDetails: "", hasDinnerSupervisor: null,
   dinnerSupervisorName: "", dinnerCompany: "", useBridalSuite: null,
-  childrenCount: "", childrenNames: "",
+  childrenCount: "",
   wantsHospitality: null, hospitalityDetails: "", wantsCustomDecor: null, decorDetails: "",
   juiceCompany: "", sweets: "", cake: "", chocolateDetails: "", chocolateService: "",
   stylistName: "", isPrivate: null, dressCompany: "", dressType: "", bouquetCompany: "",
@@ -121,10 +115,10 @@ export const emptyDraft: Draft = {
 };
 
 export function validateField(name: FieldName, value: Draft[FieldName]) {
-  if (formSchema.shape[name].safeParse(value).success) return true;
+  const result = formSchema.shape[name].safeParse(value);
+  if (result.success) return true;
   if (name in questions) return "اختاري نعم أو لا للمتابعة.";
-  if (name === "weddingDate") return "أدخلي تاريخًا صحيحًا.";
-  return countError;
+  return result.error.issues[0].message;
 }
 
 export const labels: Record<FieldName, string> = {
@@ -144,7 +138,6 @@ export const labels: Record<FieldName, string> = {
   dinnerCompany: "اسم شركة العشاء",
   useBridalSuite: "استعمال سويت العرسان",
   childrenCount: "عدد الأطفال",
-  childrenNames: "أسماء الأطفال",
   wantsHospitality: "خدمة الضيافة",
   hospitalityDetails: "تفاصيل الضيافة",
   wantsCustomDecor: "إضافة ديكور معين",
@@ -174,8 +167,7 @@ export const placeholders: Record<TextName, string> = {
   mensMajlisDetails: "اكتبي أي ترتيبات خاصة بمجلس الرجال",
   dinnerSupervisorName: "أدخلي اسم مشرفة العشاء",
   dinnerCompany: "أدخلي اسم شركة العشاء",
-  childrenCount: "أدخلي عدد الأطفال",
-  childrenNames: "اكتبي أسماء الأطفال",
+  childrenCount: "أدخلي 0 إذا لم يكن هناك أطفال",
   hospitalityDetails: "أخبرينا عن نوع الضيافة والترتيبات التي تفضلينها",
   decorDetails: "صفي الديكور والألوان والتفاصيل التي ترغبين فيها",
   juiceCompany: "أدخلي اسم شركة العصير",
@@ -190,7 +182,7 @@ export const placeholders: Record<TextName, string> = {
 };
 
 export const multiline = new Set<FieldName>([
-  "mensMajlisDetails", "hospitalityDetails", "decorDetails", "childrenNames", "brideNotes", "generalNotes",
+  "mensMajlisDetails", "hospitalityDetails", "decorDetails", "brideNotes", "generalNotes",
 ]);
 
 // Input order, section titles and the review all come from this list.
@@ -208,9 +200,9 @@ type InputStep = {
 export const sections = [
   {
     id: 0, title: "لنبدأ بتفاصيل حفل زفافكِ", short: "الأساسية", summary: "البيانات الأساسية",
-    guidance: "أخبرينا بالمعلومات الأساسية المتعلقة بحفل زفافكِ.",
+    guidance: "الحقول المميّزة بنجمة (*) إلزامية.",
     groups: [
-      { fields: ["brideName", "weddingDate", "guestCount", "childrenCount", "childrenNames"] },
+      { fields: ["brideName", "weddingDate", "guestCount", "childrenCount"] },
     ],
   },
   {

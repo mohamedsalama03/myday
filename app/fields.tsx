@@ -1,13 +1,18 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 import {
-  childCount, choices, dateFormat, displayLocale, followUp, groupsFor, labels, latinDigits, multiline, numberFormat,
-  placeholders, questions, validateField,
+  choices, dateFormat, displayLocale, followUp, groupsFor, labels, latinDigits, multiline,
+  placeholders, questions, requiredBasics, validateField,
   type Draft, type FieldName, type OptionalChoice, type Question, type Section, type TextName,
 } from "./details";
 import { Check } from "./icons";
 
 const yesNo = [[true, "نعم"], [false, "لا"]] as const;
+
+function Requirement({ required }: { required: boolean }) {
+  return required ? <span className="required" aria-hidden="true"> *</span> :
+    <span className="optional"> (اختياري)</span>;
+}
 
 function Options({ name }: { name: Question | OptionalChoice }) {
   const { control, clearErrors, setFocus } = useFormContext<Draft>();
@@ -27,8 +32,7 @@ function Options({ name }: { name: Question | OptionalChoice }) {
       <fieldset className="question">
         <legend className="field-title">
           {title}
-          {required ? <span className="required" aria-hidden="true"> *</span> :
-            <span className="optional"> (اختياري)</span>}
+          <Requirement required={required} />
         </legend>
         {privacy && (
           <p className="field-hint" id="privacy-hint">
@@ -111,6 +115,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
   const isCount = name === "guestCount" || name === "childrenCount";
   const isNote = name === "brideNotes" || name === "generalNotes";
   const isDate = name === "weddingDate";
+  const required = name in requiredBasics;
 
   // Grow with the text in browsers that lack field-sizing.
   useLayoutEffect(() => {
@@ -152,6 +157,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
     dir: isDate ? "rtl" : "auto",
     lang: isDate || isCount ? displayLocale : undefined,
     disabled: inactive,
+    required,
     placeholder: placeholders[name],
     "aria-invalid": Boolean(error),
     "aria-describedby": error ? name + "-error" : hint ? name + "-hint" : undefined,
@@ -160,7 +166,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
   return (
     <div className="field-block">
       <label htmlFor={name} className="field-title">
-        {labels[name]} <span className="optional">(اختياري)</span>
+        {labels[name]}<Requirement required={required} />
       </label>
       {hint && <p className="field-hint" id={name + "-hint"}>{hint}</p>}
       {isDate ? (
@@ -202,7 +208,6 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
           ref={inputRef}
           type="text"
           inputMode={isCount ? "numeric" : undefined}
-          aria-controls={name === "childrenCount" ? "children-names" : undefined}
         />
       )}
       {error && <p className="error" role="alert" id={name + "-error"}>{error.message}</p>}
@@ -210,58 +215,8 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
   );
 }
 
-// One string in RHF and the API. Empty lines preserve the index of every
-// child in the draft, even when a smaller count hides the last few inputs.
-const batchSize = 8;
-
-function ChildrenNames() {
-  const { control } = useFormContext<Draft>();
-  const count = childCount(useWatch({ control, name: "childrenCount" }));
-  const { field } = useController({ control, name: "childrenNames" });
-  const names = field.value.split(/\r?\n/);
-  const [limit, setLimit] = useState(Math.max(names.length, batchSize));
-  const visible = Math.min(count, limit);
-
-  return (
-    <fieldset className="field-block child-names" id="children-names" hidden={!count}>
-      <legend className="field-title">
-        {labels.childrenNames} <span className="optional">(اختياري)</span>
-      </legend>
-      <div className="names-grid">
-        {Array.from({ length: visible }, (_, index) => (
-          <label className="child-name" key={index}>
-            <span>الطفل {numberFormat.format(index + 1)}</span>
-            <input
-              name={field.name}
-              ref={index === 0 ? field.ref : undefined}
-              className="text-field"
-              type="text"
-              autoComplete="off"
-              dir="auto"
-              placeholder="أدخلي الاسم"
-              value={names[index] ?? ""}
-              onBlur={field.onBlur}
-              onChange={event => {
-                const next = names.slice();
-                next[index] = event.target.value;
-                field.onChange(next.join("\n"));
-              }}
-            />
-          </label>
-        ))}
-      </div>
-      {count > limit && (
-        <button className="clear-choice" type="button" onClick={() => setLimit(limit + batchSize)}>
-          إظهار المزيد من الأسماء
-        </button>
-      )}
-    </fieldset>
-  );
-}
-
 function Control({ name }: { name: FieldName }) {
   if (name === "generalNotes") return <GeneralNotes />;
-  if (name === "childrenNames") return <ChildrenNames />;
   return name in questions || name in choices
     ? <Options name={name as Question | OptionalChoice} />
     : <TextField name={name as TextName} />;

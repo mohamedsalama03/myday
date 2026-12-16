@@ -2,17 +2,17 @@
 
 The seven-step Arabic wedding details wizard lives at `/`. The page serves the original logo and fonts locally. The form keeps its draft in memory for the current visit. The form requests a browser warning before a reload would discard unsent changes. Reloading clears the draft.
 
-The [field audit](FIELD-AUDIT.md) maps all 28 answers on the two questionnaire pages to their controls, review sections and JSON keys. Five optional follow-ups can bring the total to 33. All eight yes/no questions require an explicit answer. The other controls are optional.
+The [field audit](FIELD-AUDIT.md) maps 27 answers from the two questionnaire pages and 5 optional follow-ups to 32 JSON keys. All 4 fields in step 1 and the 8 yes/no questions are required. The other controls are optional. The interface displays Western digits (0–9).
 
 | Step | Contents |
 | --- | --- |
-| ١ · لنبدأ بتفاصيل حفل زفافكِ | Bride, wedding date, guest count, children’s count and names |
-| ٢ · ترتيبات القاعة | Men's majlis, bridal suite and photography restrictions |
-| ٣ · العشاء والضيافة | Dinner, hospitality, juice, sweets, cake and chocolate service |
-| ٤ · التصوير وفقرات الحفل | Photography, promo, band and artist |
-| ٥ · تفاصيل إطلالتكِ | Makeup artist, برايفت booking, فستان الزفاف (الفيلو) and bouquet |
-| ٦ · لمساتكِ الأخيرة | Décor, bride’s notes and general notes |
-| ٧ · مراجعة تفاصيل الحفل | Six editable sections, then local preview or confirmed delivery |
+| 1 · لنبدأ بتفاصيل حفل زفافكِ | Bride’s name, wedding date, guest count and child count |
+| 2 · ترتيبات القاعة | Men's majlis, bridal suite and photography restrictions |
+| 3 · العشاء والضيافة | Dinner, hospitality, juice, sweets, cake and chocolate service |
+| 4 · التصوير وفقرات الحفل | Photography, promo, band and artist |
+| 5 · تفاصيل إطلالتكِ | Makeup artist, برايفت booking, فستان الزفاف (الفيلو) and bouquet |
+| 6 · لمساتكِ الأخيرة | Décor, bride’s notes and general notes |
+| 7 · مراجعة تفاصيل الحفل | Six editable sections, then local preview or confirmed delivery |
 
 ## Local preview
 
@@ -40,8 +40,8 @@ The path is visible to the browser. Keep credentials out of it. The browser send
 
 - `bandName`, `brideNotes` and `generalNotes` are trimmed strings. Empty answers remain empty strings. Internal line breaks are preserved.
 - `hasArtist`, `preventPhotography`, `useMensMajlis`, `hasDinnerSupervisor`, `useBridalSuite`, `wantsHospitality`, `wantsCustomDecor` and `isPrivate` are independent booleans. The value `false` is sent for لا.
-- `weddingDate` is a calendar date in YYYY-MM-DD format. Guest and child counts accept Arabic or Latin digits and become non-negative integers. Zero is preserved.
-- A positive count reveals one optional input per child. Large counts use groups of eight for easier entry. The existing `childrenNames` key stays a single string of the active names separated by line breaks. Hidden names stay in the draft and never appear in review or JSON.
+- `brideName` must contain a nonblank name. `weddingDate` must be a valid calendar date in YYYY-MM-DD format.
+- `guestCount` and `childrenCount` are required non-negative integers. Both accept Arabic or Latin digits and preserve 0. Only the count is collected for children.
 - `dressType` is `custom` or `rental`. `chocolateService` is `entrance` or `distribution`. Both radio pairs can be cleared.
 - Other optional values are omitted from JSON when blank. Changing a yes/no answer to لا excludes its follow-up from review and submission. The form keeps the hidden draft in memory in case the bride selects نعم again.
 
