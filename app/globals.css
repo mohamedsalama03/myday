@@ -135,6 +135,9 @@ h3 { font-size: 1.375rem; }
   outline: none;
 }
 .field-block { grid-column: 1 / -1; min-inline-size: 0; }
+@media (width >= 22rem) {
+  .field-grid > .field-block:has(:is(#guestCount, #childrenCount)) { grid-column: span 1; }
+}
 .field-block .error { margin-block-start: 8px; }
 .required { font-size: .9375rem; color: var(--color-error); }
 .clear-choice {
@@ -339,7 +342,7 @@ textarea:is(#brideNotes, #generalNotes) { min-block-size: 154px; }
   .counter { display: none; }
   .progress { font-size: .84375rem; }
   .step-title { text-align: center; text-wrap: balance; }
-  .field-grid > .field-block:has(:is(#guestCount, #childrenCount, #photographyCompany, #promo, #sweets, #cake)) {
+  .field-grid > .field-block:has(:is(#brideName, #phoneNumber, #photographyCompany, #promo, #sweets, #cake)) {
     grid-column: span 1;
   }
   .stage { gap: 7px; }
@@ -385,11 +388,14 @@ textarea:is(#brideNotes, #generalNotes) { min-block-size: 154px; }
   .progress { margin-block: 18px 24px; }
   .fields { margin-block-start: 24px; }
   .field-grid { row-gap: 24px; }
-  .field-grid > .field-block:has(:is(#brideName, #weddingDate)) { grid-column: span 1; }
+  .fields[data-step="1"] .field-grid { row-gap: 16px; }
+  .fields[data-step="1"] .field-title { margin-block-end: 6px; }
+  form:has(.fields[data-step="1"]) .actions { margin-block-start: 20px; }
   .actions { margin-block-start: 28px; }
 }
 @media (width < 44rem) {
-  .fields[data-step="1"] .field-grid { row-gap: 20px; }
+  .fields[data-step="1"] .field-grid { gap: 20px 12px; }
+  .fields[data-step="1"] input[inputmode="numeric"] { padding-inline: 10px; }
   .fields[data-step="1"] .field-title { margin-block-end: 8px; }
   form:has(.fields[data-step="1"]) .actions { margin-block-start: 20px; }
 }

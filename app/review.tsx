@@ -45,7 +45,7 @@ export default function Review({ details, onEdit }: Props) {
               {visible.map(name => (
                 <div key={name} data-field={name} className={multiline.has(name) ? "note-row" : "answer-row"}>
                   <dt>{labels[name]}</dt>
-                  <dd><bdi>{answer(name, details)}</bdi></dd>
+                  <dd><bdi dir={name === "phoneNumber" ? "ltr" : undefined}>{answer(name, details)}</bdi></dd>
                 </div>
               ))}
             </dl>

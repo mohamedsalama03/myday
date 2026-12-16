@@ -101,7 +101,7 @@ function GeneralNotes() {
 }
 
 function TextField({ name, inactive = false, hint }: { name: TextName; inactive?: boolean; hint?: string }) {
-  const { control, clearErrors } = useFormContext<Draft>();
+  const { control, trigger } = useFormContext<Draft>();
   const dateRef = useRef<HTMLInputElement>(null);
   const { field: { ref: inputRef, value, onChange, onBlur }, fieldState: { error } } = useController({
     control, name,
@@ -113,6 +113,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
   });
   const ref = useRef<HTMLTextAreaElement>(null);
   const isCount = name === "guestCount" || name === "childrenCount";
+  const isPhone = name === "phoneNumber";
   const isNote = name === "brideNotes" || name === "generalNotes";
   const isDate = name === "weddingDate";
   const required = name in requiredBasics;
@@ -137,7 +138,7 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
     value,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const input = event.currentTarget;
-      if (isCount) {
+      if (isCount || isPhone) {
         const normalized = latinDigits(input.value);
         if (normalized !== input.value) {
           // Each digit is replaced in place. Keep the caret when editing mid-number.
@@ -147,15 +148,13 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
         }
       }
       onChange(event);
-      if (error && !event.target.validity.badInput && validateField(name, event.target.value) === true) {
-        clearErrors(name);
-      }
+      if (error) void trigger(name);
     },
     onBlur,
     className: "text-field",
-    autoComplete: "off",
-    dir: isDate ? "rtl" : "auto",
-    lang: isDate || isCount ? displayLocale : undefined,
+    autoComplete: isPhone ? "tel" : "off",
+    dir: isPhone ? "ltr" : isDate ? "rtl" : "auto",
+    lang: isDate || isCount || isPhone ? displayLocale : undefined,
     disabled: inactive,
     required,
     placeholder: placeholders[name],
@@ -206,8 +205,8 @@ function TextField({ name, inactive = false, hint }: { name: TextName; inactive?
         <input
           {...props}
           ref={inputRef}
-          type="text"
-          inputMode={isCount ? "numeric" : undefined}
+          type={isPhone ? "tel" : "text"}
+          inputMode={isPhone ? "tel" : isCount ? "numeric" : undefined}
         />
       )}
       {error && <p className="error" role="alert" id={name + "-error"}>{error.message}</p>}

@@ -53,7 +53,9 @@ async function next(page: Page, to: typeof destinations[number]) {
 
 async function advance(page: Page, to: typeof destinations[number]) {
   if (to === 2) {
-    const defaults = { brideName: "سارة", weddingDate: "2028-06-18", guestCount: "150", childrenCount: "0" };
+    const defaults = {
+      brideName: "سارة", phoneNumber: "0910000000", weddingDate: "2028-06-18", guestCount: "150", childrenCount: "0",
+    };
     for (const [name, value] of Object.entries(defaults)) {
       const input = page.locator("#" + name);
       if (await input.inputValue() === "") await input.fill(value);
@@ -161,14 +163,17 @@ test("a smaller viewport leaves focused fields above the mobile actions", async 
 
 test("step validation focuses the first error and supports the keyboard", async ({ page }) => {
   const bride = page.locator("#brideName");
+  const phone = page.getByRole("textbox", { name: "رقم الهاتف", exact: true });
   const date = page.locator("#weddingDate");
   const guests = page.locator('[name="guestCount"]');
   const children = page.locator('[name="childrenCount"]');
+  await expect(phone).toHaveAttribute("type", "tel");
   for (const count of [guests, children]) await expect(count).toHaveAttribute("inputmode", "numeric");
   await button(page, "التالي").press("Enter");
   await expect(bride).toBeFocused();
   for (const [input, message] of [
     [bride, "أدخلي اسم العروس."],
+    [phone, "أدخلي رقم الهاتف."],
     [date, "اختاري تاريخ الحفل."],
     [guests, "أدخلي عدد المعازيم."],
     [children, "أدخلي عدد الأطفال."],
@@ -181,6 +186,16 @@ test("step validation focuses the first error and supports the keyboard", async 
   await button(page, "التالي").press("Enter");
   await expect(bride).toBeFocused();
   await bride.fill("سارة");
+  await button(page, "التالي").press("Enter");
+  await expect(phone).toBeFocused();
+  for (const invalid of ["091abc0000", "123"]) {
+    await phone.fill(invalid);
+    await button(page, "التالي").press("Enter");
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveAccessibleDescription("أدخلي رقم هاتف صحيحًا.");
+  }
+  await phone.fill("٠٩١٠٠٠٠٠٠٠");
+  await expect(phone).toHaveValue("0910000000");
   await button(page, "التالي").press("Enter");
   await expect(date).toBeFocused();
   await date.fill("2028-06-18");
@@ -208,6 +223,7 @@ test("step validation focuses the first error and supports the keyboard", async 
   await expect(group(page, suite).getByText(required)).toBeVisible();
   await button(page, "السابق").click();
   await expect(bride).toHaveValue("سارة");
+  await expect(phone).toHaveValue("0910000000");
   await expect(date).toHaveValue("2028-06-18");
   await expect(guests).toHaveValue("0");
   await expect(children).toHaveValue("0");
@@ -326,7 +342,18 @@ test("all eight negative answers survive review and preview stays local", async 
   for (const label of ["أسماء الأطفال", "اسم الفنان", "ترتيبات مجلس الرجال", "اسم مشرفة العشاء", "تفاصيل الضيافة", "تفاصيل الديكور المطلوب"]) {
     await expect(page.getByText(label)).toHaveCount(0);
   }
-  await expect(page.locator(".review dd")).toHaveCount(27);
+  await expect(page.locator(".review dd")).toHaveCount(28);
+  await edit(page, basics);
+  const phone = page.locator("#phoneNumber");
+  await expect(phone).toHaveValue("0910000000");
+  await phone.fill("");
+  await button(page, save).click();
+  await expect(phone).toBeFocused();
+  await expect(phone).toHaveAccessibleDescription("أدخلي رقم الهاتف.");
+  await phone.fill("۰۹۲۰۰۰۰۰۰۰");
+  await expect(phone).toHaveValue("0920000000");
+  await button(page, save).click();
+  await expect(page.locator(".review [data-field=phoneNumber] dd")).toHaveText("0920000000");
   await expect(button(page, "السابق")).toBeVisible();
   await expect(button(page, "إرسال التفاصيل")).toHaveCount(0);
   const writes: string[] = [];
@@ -336,15 +363,16 @@ test("all eight negative answers survive review and preview stays local", async 
   await button(page, "معاينة الإرسال").click();
   await expect(page.getByText("هذه معاينة فقط. لم تُرسل التفاصيل إلى القاعة.")).toBeVisible();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toHaveCount(0);
+  await expect(page.getByText("0920000000", { exact: true })).toBeVisible();
   await expect(page.getByText("أسماء الأطفال")).toHaveCount(0);
   await expect(page.getByText("لا", { exact: true })).toHaveCount(8);
   expect(writes).toEqual([]);
 });
 
-test("all affirmative choices show their drafts and all 32 fields follow the wizard order", async ({ page }) => {
+test("all affirmative choices show their drafts and all 33 fields follow the wizard order", async ({ page }) => {
   // Include one occurrence per radio pair to detect duplicate controls.
   const order = [
-    ["brideName", "weddingDate", "guestCount", "childrenCount"],
+    ["brideName", "phoneNumber", "weddingDate", "guestCount", "childrenCount"],
     ["useMensMajlis", "mensMajlisDetails", "useBridalSuite", "preventPhotography"],
     ["dinnerCompany", "hasDinnerSupervisor", "dinnerSupervisorName", "wantsHospitality", "hospitalityDetails",
       "juiceCompany", "sweets", "cake", "chocolateDetails", "chocolateService"],
@@ -382,6 +410,8 @@ test("all affirmative choices show their drafts and all 32 fields follow the wiz
   }
 
   await page.locator('[name="brideName"]').fill("سارة");
+  await page.locator('[name="phoneNumber"]').fill("٠٩١٠٠٠٠٠٠٠");
+  await expect(page.locator('[name="phoneNumber"]')).toHaveValue("0910000000");
   await page.locator('[name="weddingDate"]').fill("2028-06-18");
   await page.locator('[name="guestCount"]').fill("١٥٠");
   await expect(page.locator('[name="guestCount"]')).toHaveValue("150");
@@ -414,7 +444,9 @@ test("all affirmative choices show their drafts and all 32 fields follow the wiz
   await checkAndAdvance(7);
 
   await expect(page.locator(".review h3")).toHaveText(sections);
-  await expect(page.locator(".review dd")).toHaveCount(32);
+  await expect(page.locator(".review dd")).toHaveCount(33);
+  await expect(page.locator(".review [data-field=phoneNumber] dt")).toHaveText("رقم الهاتف");
+  await expect(page.locator(".review [data-field=phoneNumber] dd")).toHaveText("0910000000");
   await expect(page.locator(".review [data-field=weddingDate] dd")).toHaveText("18 يونيو 2028");
   await expect(page.locator(".review [data-field=guestCount] dd")).toHaveText("150");
   await expect(page.locator(".review [data-field=childrenCount] dd")).toHaveText("1");

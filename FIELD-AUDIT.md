@@ -1,10 +1,10 @@
 # MY DAY Events Hall · Field comparison
 
-The seven-step form has **32 distinct answer keys** covering 27 answers from the two paper pages and 5 optional follow-ups. The approved change to the children’s question retains only the count. Review moves from step 5 to step 7 and follows the order below, with one edit action per section.
+The seven-step form has **33 distinct answer keys** covering 27 answers from the two paper pages, the new required phone number and 5 optional follow-ups. The approved change to the children’s question retains only the count. Review moves from step 5 to step 7 and follows the order below, with one edit action per section.
 
 | Step | Previous wizard | New wizard | New review section | Possible answers |
 | --- | --- | --- | --- | ---: |
-| 1 | الفرقة والفنان | لنبدأ بتفاصيل حفل زفافكِ | البيانات الأساسية | 4 |
+| 1 | الفرقة والفنان | لنبدأ بتفاصيل حفل زفافكِ | البيانات الأساسية | 5 |
 | 2 | ترتيبات المجلس والعشاء | ترتيبات القاعة | تجهيزات القاعة والخصوصية | 4 |
 | 3 | الضيافة والديكور | العشاء والضيافة | العشاء والضيافة | 10 |
 | 4 | لمستكِ الخاصة | التصوير وفقرات الحفل | التصوير والبرنامج الفني | 5 |
@@ -16,11 +16,12 @@ The seven-step form has **32 distinct answer keys** covering 27 answers from the
 
 **Paper A** begins with اسم العروسة and supplies 19 answers. The paper asks for a child count and names on one line. The revised form collects only the count. The chocolate line retains a description and a serving choice. **Paper B** begins with اسم الفرقة and supplies 8 answers, including two separate notes. **Digital** identifies the 5 additional fields already present in the five-step wizard. Printed labels are normalized for spacing and spelling.
 
-Priority explains the order within a section. The 4 event details in step 1 and the 8 yes/no questions are required. All other fields are optional. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
+Priority explains the order within a section. The 5 details in step 1 and the 8 yes/no questions are required. All other fields are optional. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
 
 | Field name | Previous step | New step | Priority | Conditional behavior | Input | Required? | Paper field | JSON key |
 | --- | ---: | ---: | --- | --- | --- | --- | --- | --- |
 | اسم العروس | 1 | 1 | Essential | Enter a nonblank name | Text | Yes | A · اسم العروسة | `brideName` |
+| رقم الهاتف | — | 1 | Essential | Always follows the bride’s name | tel | Yes | New digital field | `phoneNumber` |
 | تاريخ الحفل | 1 | 1 | Essential | Select a valid date | Date | Yes | A · التاريخ | `weddingDate` |
 | عدد المعازيم | 1 | 1 | Essential | Independent of child count, accepts 0 | Integer | Yes | A · عدد المعازيم | `guestCount` |
 | عدد الأطفال | 2 | 1 | Essential | Count only, accepts 0 | Integer | Yes | A · عدد الأطفال والأسماء | `childrenCount` |
@@ -55,6 +56,7 @@ Priority explains the order within a section. The 4 event details in step 1 and 
 
 ## Draft, review and submission rules
 
+- **Phone.** Enter 7–15 digits with an optional leading `+`. Spaces, parentheses and hyphens are accepted. The submitted string uses Western digits and preserves a leading 0 or international `+`.
 - **Dates and counts.** The date uses YYYY-MM-DD. The handwritten annotation on the photograph has no confirmed policy wording, so the form makes no booking or cancellation commitment. Both counts require non-negative integers. The form accepts Arabic or Latin digits, displays Western digits and preserves 0 in review and submission.
 - **Decisions.** All eight questions start unanswered. نعم maps to `true` and لا maps to `false`. For the five conditional details, لا hides the answer and excludes it from submission. Selecting نعم again restores the draft.
 - **Optional answers.** Empty `bandName`, `brideNotes` and `generalNotes` remain empty strings in JSON. Other empty optional values are omitted. Notes retain internal line breaks. Hints never become answers.
@@ -63,7 +65,7 @@ Priority explains the order within a section. The 4 event details in step 1 and 
 
 ## Verification guide
 
-Expect 27 review rows with all 8 decisions set to لا and 32 with every follow-up visible. A positive child count changes only the displayed count.
+Expect 28 review rows with all 8 decisions set to لا and 33 with every follow-up visible. A positive child count changes only the displayed count.
 
 Use the [journey tests](tests/journey.spec.ts) for step validation, draft restoration and all 6 review edits. The [submission tests](tests/receipt.spec.ts) compare complete JSON requests using simulated responses. The [entrance tests](tests/entrance.spec.ts) check initial loading, refresh, reduced motion, interrupted startup and navigation without replay.
 

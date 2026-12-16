@@ -18,6 +18,9 @@ function requiredCount(message: string) {
 
 export const requiredBasics = {
   brideName: text.min(1, "أدخلي اسم العروس."),
+  phoneNumber: text.min(1, "أدخلي رقم الهاتف.")
+    .transform(value => latinDigits(value).replace(/[\s()\u200e\u200f-]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{7,15}$/, "أدخلي رقم هاتف صحيحًا.")),
   weddingDate: text.min(1, "اختاري تاريخ الحفل.").pipe(z.iso.date({ error: "أدخلي تاريخًا صحيحًا." })),
   guestCount: requiredCount("أدخلي عدد المعازيم."),
   childrenCount: requiredCount("أدخلي عدد الأطفال."),
@@ -103,7 +106,7 @@ export type Details = z.output<typeof detailsSchema>;
 
 export const emptyDraft: Draft = {
   bandName: "", hasArtist: null, artistName: "",
-  brideName: "", weddingDate: "", guestCount: "",
+  brideName: "", phoneNumber: "", weddingDate: "", guestCount: "",
   photographyCompany: "", promo: "", preventPhotography: null,
   useMensMajlis: null, mensMajlisDetails: "", hasDinnerSupervisor: null,
   dinnerSupervisorName: "", dinnerCompany: "", useBridalSuite: null,
@@ -126,6 +129,7 @@ export const labels: Record<FieldName, string> = {
   hasArtist: "مشاركة فنان",
   artistName: "اسم الفنان",
   brideName: "اسم العروس",
+  phoneNumber: "رقم الهاتف",
   weddingDate: "تاريخ الحفل",
   guestCount: "عدد المعازيم",
   photographyCompany: "اسم شركة التصوير",
@@ -160,14 +164,15 @@ export const placeholders: Record<TextName, string> = {
   bandName: "أدخلي اسم الفرقة",
   artistName: "أدخلي اسم الفنان",
   brideName: "أدخلي اسمكِ",
+  phoneNumber: "أدخلي رقم هاتفكِ",
   weddingDate: "",
-  guestCount: "أدخلي عدد المعازيم",
+  guestCount: "مثال 150",
   photographyCompany: "أدخلي اسم شركة التصوير",
   promo: "أدخلي تفاصيل البرومو",
   mensMajlisDetails: "اكتبي أي ترتيبات خاصة بمجلس الرجال",
   dinnerSupervisorName: "أدخلي اسم مشرفة العشاء",
   dinnerCompany: "أدخلي اسم شركة العشاء",
-  childrenCount: "أدخلي 0 إذا لم يكن هناك أطفال",
+  childrenCount: "0 إن لم يوجد أطفال",
   hospitalityDetails: "أخبرينا عن نوع الضيافة والترتيبات التي تفضلينها",
   decorDetails: "صفي الديكور والألوان والتفاصيل التي ترغبين فيها",
   juiceCompany: "أدخلي اسم شركة العصير",
@@ -202,7 +207,7 @@ export const sections = [
     id: 0, title: "لنبدأ بتفاصيل حفل زفافكِ", short: "الأساسية", summary: "البيانات الأساسية",
     guidance: "الحقول المميّزة بنجمة (*) إلزامية.",
     groups: [
-      { fields: ["brideName", "weddingDate", "guestCount", "childrenCount"] },
+      { fields: ["brideName", "phoneNumber", "weddingDate", "guestCount", "childrenCount"] },
     ],
   },
   {

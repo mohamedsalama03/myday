@@ -92,6 +92,7 @@ test("the centered entrance hands off to the wizard once, through preview and ba
     await expect(page.locator(".entrance")).toHaveCount(0);
   };
   await page.locator('[name="brideName"]').fill("عروس للتجربة");
+  await page.locator('input[type="tel"][name="phoneNumber"]').fill("0910000000");
   await page.locator('[name="weddingDate"]').fill("2031-04-26");
   await page.locator('[name="guestCount"]').fill("0");
   await page.locator('[name="childrenCount"]').fill("0");

@@ -3,6 +3,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 const fields = {
   bandName: "فرقة Yasmeen",
   brideName: "عروس للتجربة",
+  phoneNumber: "0910000000",
   weddingDate: "2031-04-26",
   guestCount: 185,
   photographyCompany: "استوديو تجريبي",
@@ -79,6 +80,9 @@ async function reviewDetails(page: Page, answers: typeof allYes, choices = servi
   await page.goto("/");
   await expect(page.locator(".entrance")).toHaveCount(0);
   await fill("brideName");
+  const phone = page.locator('input[type="tel"][name="phoneNumber"]');
+  await phone.fill("٠٩١٠٠٠٠٠٠٠");
+  await expect(phone).toHaveValue(fields.phoneNumber);
   await fill("weddingDate");
   await fill("guestCount");
   await fill("childrenCount");
@@ -121,6 +125,7 @@ async function reviewDetails(page: Page, answers: typeof allYes, choices = servi
   await button(page, "مراجعة التفاصيل").click();
   await expect(button(page, "إرسال التفاصيل")).toBeVisible();
   await expect(button(page, "معاينة الإرسال")).toHaveCount(0);
+  await expect(page.locator('[data-field="phoneNumber"] dd')).toHaveText(fields.phoneNumber);
   await expect(page.locator('[data-field="childrenCount"] dd')).toHaveText(String(fields.childrenCount));
   await expect(page.locator('[data-field="childrenNames"]')).toHaveCount(0);
 }
@@ -178,7 +183,8 @@ test("all yes, one pending request at a time, then a retry with every answer int
     expect(request.url()).toBe(new URL("/api/wedding-details", page.url()).href);
     expect(request.headers()["content-type"]).toContain("application/json");
     const payload = request.postDataJSON();
-    expect(Object.keys(payload)).toHaveLength(32);
+    expect(Object.keys(payload)).toHaveLength(33);
+    expect(payload.phoneNumber).toBe(fields.phoneNumber);
     expect(payload).not.toHaveProperty("childrenNames");
     expect(payload).toStrictEqual({ ...fields, ...drafts, ...allYes, ...services });
   }
@@ -220,6 +226,30 @@ test("editing the last yes to no removes every hidden draft from review and subm
   await button(page, "إرسال التفاصيل").click();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
   expect(payload).toEqual({ ...fields, ...allNo, ...services });
+});
+
+test("editing a phone requires a value and preserves the international prefix in JSON", async ({ page }) => {
+  let payload: unknown;
+  await page.route("**/api/wedding-details*", async route => {
+    payload = route.request().postDataJSON();
+    await route.fulfill({ status: 200, json: { received: true } });
+  });
+  await reviewDetails(page, allNo);
+  await button(page, "تعديل البيانات الأساسية").click();
+  const phone = page.locator('input[type="tel"][name="phoneNumber"]');
+  await expect(phone).toHaveValue(fields.phoneNumber);
+  await phone.fill("");
+  await button(page, "حفظ التعديل والعودة للمراجعة").click();
+  await expect(phone).toBeFocused();
+  await expect(phone).toHaveAttribute("aria-invalid", "true");
+  expect(payload).toBeUndefined();
+  const international = "+218910000000";
+  await phone.fill("+٢١٨٩١٠٠٠٠٠٠٠");
+  await button(page, "حفظ التعديل والعودة للمراجعة").click();
+  await expect(page.locator('[data-field="phoneNumber"] dd')).toHaveText(international);
+  await button(page, "إرسال التفاصيل").click();
+  await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
+  expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, phoneNumber: international });
 });
 
 for (const count of [1, 0]) {
