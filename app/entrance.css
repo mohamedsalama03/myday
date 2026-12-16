@@ -1,0 +1,147 @@
+/* Keep one entrance across the App Router's streaming and hydration phases. */
+.entrance {
+  --recovery-after: 12s;
+  position: fixed;
+  inset: 0;
+  block-size: 100vh;
+  block-size: 100dvh;
+  z-index: 10;
+}
+
+body:has(.entrance[data-phase="loading"]) > main { visibility: hidden; }
+
+.brand-loader, .startup-recovery {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background-color: white;
+}
+
+.brand-lockup {
+  position: relative;
+  inline-size: 150px;
+  aspect-ratio: 557 / 632;
+}
+@media (width >= 37.5rem) {
+  .brand-lockup { inline-size: 176px; }
+}
+@media (width >= 64rem) {
+  .brand-lockup { inline-size: 196px; }
+}
+.brand-mark {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.brand-caption {
+  position: absolute;
+  inset-block-start: calc(100% + min(32px, 7dvh));
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+}
+.brand-rule {
+  display: block;
+  inline-size: 120px;
+  block-size: 1px;
+  background-color: #eae6e2;
+}
+.brand-rule > span {
+  display: block;
+  block-size: 100%;
+  background-color: var(--color-graphite);
+  transform-origin: center;
+}
+.brand-message {
+  font-family: var(--font-sans);
+  color: #817a75;
+  font-size: .875rem;
+  line-height: 1.8;
+  font-weight: 400;
+}
+@media (height < 22rem) {
+  .brand-lockup { inline-size: min(150px, 44dvh); }
+  .brand-caption { inset-block-start: calc(100% + 16px); gap: 6px; }
+}
+
+.route-message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding-inline: 24px;
+  min-block-size: 100dvh;
+  text-align: center;
+  background-color: white;
+}
+.reload-page { min-block-size: 48px; text-decoration: underline; text-underline-offset: 4px; }
+.primary:has(.brand-rule) { position: relative; opacity: 1; }
+.primary .brand-rule {
+  position: absolute;
+  inset-block-end: 8px;
+  inline-size: 44px;
+  background: rgb(255 255 255 / 24%);
+}
+.primary .brand-rule > span { background: white; }
+
+/* CSS also recovers if a script never arrives and React cannot run. */
+.startup-recovery { visibility: hidden; }
+.entrance[data-phase="loading"] .startup-recovery {
+  animation: show-status 0s var(--recovery-after) forwards;
+}
+.entrance[data-phase="loading"] .brand-loader {
+  animation: hide-status 0s var(--recovery-after) forwards;
+}
+@keyframes show-status { to { visibility: visible; } }
+@keyframes hide-status { to { visibility: hidden; display: none; } }
+
+.entrance[data-phase="leaving"] { pointer-events: none; }
+.entrance[data-phase="leaving"] .brand-loader { background-color: transparent; }
+.entrance[data-phase="leaving"] .brand-loader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: white;
+  animation: lift-veil var(--flight) ease-in-out both;
+}
+.entrance[data-phase="leaving"] .brand-caption {
+  animation: fade-caption 150ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark {
+    animation: introduce-mark 820ms cubic-bezier(.19, .76, .23, 1) 150ms both;
+  }
+  .brand-caption .brand-rule {
+    animation: show-caption 420ms ease-out 520ms both;
+  }
+  .brand-message {
+    animation: show-caption 480ms ease-out 700ms both;
+  }
+  .brand-rule > span {
+    animation: draw-rule 1.75s cubic-bezier(.42, 0, .24, 1) infinite both;
+  }
+  .brand-caption .brand-rule > span { animation-delay: 560ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-lockup { animation: show-caption 0s 150ms both; }
+  .brand-rule > span { transform: scaleX(.45); }
+}
+@keyframes introduce-mark {
+  from { opacity: 0; transform: translateY(8px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes draw-rule {
+  0% { opacity: 0; transform: scaleX(0); }
+  18% { opacity: 1; }
+  60% { opacity: 1; transform: scaleX(1); }
+  91%, 100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes lift-veil {
+  0%, 42% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes show-caption { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-caption { to { opacity: 0; } }
