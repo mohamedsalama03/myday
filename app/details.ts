@@ -257,7 +257,7 @@ export const reviewStep = 6;
 export const steps = [
   ...sections,
   { id: reviewStep, title: "مراجعة تفاصيل الحفل", short: "المراجعة",
-    guidance: "راجعي جميع التفاصيل قبل إرسالها إلى فريق القاعة." },
+    guidance: "راجعي التفاصيل ثم وقّعي في نهاية الاستبيان." },
 ] as const;
 
 export type Step = (typeof steps)[number]["id"];

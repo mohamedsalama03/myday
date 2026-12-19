@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { sign } from "./signature";
 
 const fields = {
   bandName: "فرقة Yasmeen",
@@ -55,6 +56,26 @@ const services = { chocolateService: "entrance", dressType: "custom" };
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
+
+const signaturePad = (page: Page) => page.locator("canvas#signature");
+
+const signaturePng = (page: Page) =>
+  signaturePad(page).evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/png"));
+
+async function signAndCapture(page: Page) {
+  const blank = await signaturePng(page);
+  await sign(page);
+  const signature = await signaturePng(page);
+  expect(signature).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
+  expect(signature).not.toBe(blank);
+  return signature;
+}
+
+async function expectSignatureRequired(page: Page) {
+  await button(page, "إرسال التفاصيل").click();
+  await expect(page.locator("#signature-error")).toBeVisible();
+  await expect(signaturePad(page)).toBeFocused();
+}
 
 async function choose(page: Page, name: keyof typeof allYes, value: boolean) {
   const group = page.locator("fieldset:has(input[type=radio]:required)")
@@ -157,6 +178,7 @@ test("all yes, one pending request at a time, then a retry with every answer int
   for (const value of Object.values(drafts)) {
     await expect(page.getByText(value, { exact: true })).toBeVisible();
   }
+  const signature = await signAndCapture(page);
   expect(requests).toHaveLength(0);
   try {
     await button(page, "إرسال التفاصيل").click();
@@ -164,6 +186,11 @@ test("all yes, one pending request at a time, then a retry with every answer int
     await expect(sending).toBeDisabled();
     await expect(sending.locator(".brand-rule")).toBeVisible();
     await expect(page.locator(".brand-loader")).toHaveCount(0);
+    const clear = button(page, "مسح التوقيع");
+    await expect(clear).toBeDisabled();
+    await clear.click({ force: true });
+    await sign(page, "underline");
+    expect(await signaturePng(page)).toBe(signature);
     await sending.click({ force: true });
     await page.keyboard.press("Enter");
     await expect.poll(() => requests.length).toBe(1);
@@ -172,6 +199,7 @@ test("all yes, one pending request at a time, then a retry with every answer int
     release();
   }
   await expectRetry(page);
+  expect(await signaturePng(page)).toBe(signature);
   await button(page, "إعادة المحاولة").click();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
   await expect(page.getByText("شكرًا لكِ، نتمنّى لكِ يومًا جميلًا.")).toBeVisible();
@@ -183,10 +211,10 @@ test("all yes, one pending request at a time, then a retry with every answer int
     expect(request.url()).toBe(new URL("/api/wedding-details", page.url()).href);
     expect(request.headers()["content-type"]).toContain("application/json");
     const payload = request.postDataJSON();
-    expect(Object.keys(payload)).toHaveLength(33);
+    expect(Object.keys(payload)).toHaveLength(34);
     expect(payload.phoneNumber).toBe(fields.phoneNumber);
     expect(payload).not.toHaveProperty("childrenNames");
-    expect(payload).toStrictEqual({ ...fields, ...drafts, ...allYes, ...services });
+    expect(payload).toStrictEqual({ ...fields, ...drafts, ...allYes, ...services, signature });
   }
 });
 
@@ -199,10 +227,13 @@ test("mixed answers submit only applicable details and a 200 without receipt kee
     await route.fulfill({ status: 200, json: { received: false } });
   });
   await reviewDetails(page, mixed, choices);
+  await expectSignatureRequired(page);
+  expect(payload).toBeUndefined();
+  const signature = await signAndCapture(page);
   await button(page, "إرسال التفاصيل").click();
   await expectRetry(page);
-  expect(payload).toEqual({
-    ...fields, ...mixed, ...choices,
+  expect(payload).toStrictEqual({
+    ...fields, ...mixed, ...choices, signature,
     mensMajlisDetails: drafts.mensMajlisDetails,
     hospitalityDetails: drafts.hospitalityDetails,
   });
@@ -216,6 +247,7 @@ test("editing the last yes to no removes every hidden draft from review and subm
   });
   await reviewDetails(page, { ...allNo, hasArtist: true });
   await expect(page.getByText(drafts.artistName, { exact: true })).toBeVisible();
+  await sign(page, "underline");
   await button(page, "تعديل التصوير والبرنامج الفني").click();
   await choose(page, "hasArtist", false);
   await button(page, "حفظ التعديل والعودة للمراجعة").click();
@@ -223,9 +255,12 @@ test("editing the last yes to no removes every hidden draft from review and subm
   for (const value of Object.values(drafts)) {
     await expect(page.getByText(value, { exact: true })).toHaveCount(0);
   }
+  await expectSignatureRequired(page);
+  expect(payload).toBeUndefined();
+  const signature = await signAndCapture(page);
   await button(page, "إرسال التفاصيل").click();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
-  expect(payload).toEqual({ ...fields, ...allNo, ...services });
+  expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, signature });
 });
 
 test("editing a phone requires a value and preserves the international prefix in JSON", async ({ page }) => {
@@ -247,9 +282,10 @@ test("editing a phone requires a value and preserves the international prefix in
   await phone.fill("+٢١٨٩١٠٠٠٠٠٠٠");
   await button(page, "حفظ التعديل والعودة للمراجعة").click();
   await expect(page.locator('[data-field="phoneNumber"] dd')).toHaveText(international);
+  const signature = await signAndCapture(page);
   await button(page, "إرسال التفاصيل").click();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
-  expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, phoneNumber: international });
+  expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, phoneNumber: international, signature });
 });
 
 for (const count of [1, 0]) {
@@ -273,9 +309,10 @@ for (const count of [1, 0]) {
     await expect(button(page, "إرسال التفاصيل")).toBeVisible();
     await expect(page.locator('[data-field="childrenCount"] dd')).toHaveText(String(count));
     await expect(page.getByText("أسماء الأطفال")).toHaveCount(0);
+    const signature = await signAndCapture(page);
     await button(page, "إرسال التفاصيل").click();
     await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toBeVisible();
     expect(payload).not.toHaveProperty("childrenNames");
-    expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, childrenCount: count });
+    expect(payload).toStrictEqual({ ...fields, ...allNo, ...services, childrenCount: count, signature });
   });
 }

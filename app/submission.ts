@@ -1,7 +1,10 @@
 import type { Details } from "./details";
 
 // A successful HTTP response alone does not establish receipt by the hall.
-export async function submitDetails(path: string, details: Details): Promise<boolean> {
+export async function submitDetails(path: string, details: Details & { signature: string }): Promise<boolean> {
+  if (!details.signature?.startsWith("data:image/png;base64,iVBORw0KGgo")) {
+    throw new Error("التوقيع مطلوب.");
+  }
   if (!path.startsWith("/") || new URL(path, window.location.origin).origin !== window.location.origin) {
     throw new Error("مسار الإرسال غير صالح.");
   }

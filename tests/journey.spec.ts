@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sign, signatureImage } from "./signature";
 
 const artist = "هل يوجد فنان في الحفل؟";
 const majlis = "هل ترغبين في استخدام مجلس الرجال؟";
@@ -360,6 +361,7 @@ test("all eight negative answers survive review and preview stays local", async 
   page.on("request", request => {
     if (["POST", "PUT", "PATCH"].includes(request.method())) writes.push(request.method());
   });
+  await sign(page);
   await button(page, "معاينة الإرسال").click();
   await expect(page.getByText("هذه معاينة فقط. لم تُرسل التفاصيل إلى القاعة.")).toBeVisible();
   await expect(page.getByText("وصلتنا تفاصيل حفل زفافكِ")).toHaveCount(0);
@@ -367,6 +369,65 @@ test("all eight negative answers survive review and preview stays local", async 
   await expect(page.getByText("أسماء الأطفال")).toHaveCount(0);
   await expect(page.getByText("لا", { exact: true })).toHaveCount(8);
   expect(writes).toEqual([]);
+});
+
+test("signature needs a stroke, can be cleared and remains read-only in preview", async ({
+  page, browserName, hasTouch,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const to of destinations) await advance(page, to);
+  const pad = page.locator("canvas#signature");
+  const error = page.locator("#signature-error");
+  const clear = button(page, "مسح التوقيع");
+  const preview = button(page, "معاينة الإرسال");
+  await expect(page.getByText("أقرّ بصحة جميع البيانات والتفاصيل المذكورة أعلاه")).toBeVisible();
+  await expect(pad).toHaveCSS("touch-action", "none");
+  const blank = await signatureImage(page);
+  await preview.click();
+  await expect(error).toBeVisible();
+  await expect(pad).toBeFocused();
+  await expect(pad).toBeInViewport();
+  if (hasTouch) await pad.tap();
+  else await pad.click();
+  await preview.click();
+  await expect(error).toBeVisible();
+  await expect(page.locator("#preview-title")).toHaveCount(0);
+
+  await pad.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect(clear).toBeEnabled();
+  expect(await signatureImage(page)).not.toBe(blank);
+  await clear.click();
+  await expect.poll(() => signatureImage(page)).toBe(blank);
+
+  await sign(page);
+  await expect(error).toBeHidden();
+  const first = await signatureImage(page);
+  expect(first).not.toBe(blank);
+  await sign(page, "underline");
+  expect(await signatureImage(page)).not.toBe(first);
+  await clear.click();
+  await expect.poll(() => signatureImage(page)).toBe(blank);
+  await preview.click();
+  await expect(error).toBeVisible();
+
+  await sign(page, hasTouch && browserName === "chromium" ? "touch" : "mark");
+  await expect(error).toBeHidden();
+  const signed = await signatureImage(page);
+  expect(signed).not.toBe(blank);
+  await page.setViewportSize({ width: hasTouch ? 768 : 360, height: 740 });
+  await expectNoOverflow(page);
+  expect(await signatureImage(page)).toBe(signed);
+  await preview.click();
+  await expect(page.locator("#preview-title")).toBeVisible();
+  await expect(clear).toHaveCount(0);
+  await expect.poll(() => signatureImage(page)).toBe(signed);
+  await sign(page, "underline");
+  expect(await signatureImage(page)).toBe(signed);
+  await button(page, "العودة للمراجعة").click();
+  await expect(stepTitle(page, 7)).toBeVisible();
+  await expect.poll(() => signatureImage(page)).toBe(signed);
 });
 
 test("all affirmative choices show their drafts and all 33 fields follow the wizard order", async ({ page }) => {
@@ -502,15 +563,23 @@ test("review edits commit directly, preserve hidden drafts and roll back on canc
   for (const to of [5, 6, 7] as const) await advance(page, to);
 
   await expect(page.getByText("نعم", { exact: true })).toHaveCount(1);
+  const blank = await signatureImage(page);
+  await sign(page);
+  const signed = await signatureImage(page);
+  expect(signed).not.toBe(blank);
   await edit(page, hall);
   await choose(page, restrictions, "نعم");
   await button(page, "إلغاء التعديل").click();
   await expect(page.getByRole("heading", { name: hall, exact: true })).toBeFocused();
+  await expect.poll(() => signatureImage(page)).toBe(signed);
   await edit(page, dinner);
   await choose(page, supervisor, "نعم");
   await button(page, save).click();
   await expect(page.getByRole("heading", { name: dinner, exact: true })).toBeFocused();
   await expect(page.getByText("نعم", { exact: true })).toHaveCount(2);
+  await expect.poll(() => signatureImage(page)).toBe(blank);
+  await button(page, "معاينة الإرسال").click();
+  await expect(page.locator("#signature-error")).toBeVisible();
 
   await edit(page, music);
   await expect(band).toHaveValue("");

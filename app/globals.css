@@ -308,6 +308,81 @@ textarea:is(#brideNotes, #generalNotes) { min-block-size: 154px; }
 .review bdi { overflow-wrap: anywhere; }
 .review h3 { scroll-margin-block: 2rem; }
 
+.signature {
+  margin-block-start: 24px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--color-rule);
+}
+.signature-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  color: var(--color-graphite);
+  font-weight: 600;
+  font-size: .9375rem;
+  border-radius: 4px;
+}
+.signature-clear:disabled { cursor: default; color: var(--color-muted); }
+.signature-clear:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+#declaration { margin-block: 6px 16px; }
+.signature-paper {
+  position: relative;
+  border: 1px solid var(--color-outline);
+  border-radius: 9px;
+  background: white;
+}
+.signature-paper::before {
+  content: "";
+  position: absolute;
+  inset-inline: 7%;
+  inset-block-end: 23%;
+  border-block-end: 1px dashed var(--color-rule);
+  pointer-events: none;
+}
+#signature {
+  display: block;
+  position: relative;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: inherit;
+}
+#signature[role="application"]:not([aria-disabled="true"]) {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#signature:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 3px; }
+.signature-paper[data-invalid="true"] { border-color: var(--color-error); }
+.signature-paper[data-invalid="true"] #signature { outline-color: var(--color-error); }
+#signature-error { margin-block-start: 8px; }
+.signature-prompt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: .9375rem;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+#signature:active + .signature-prompt { visibility: hidden; }
+#signature:not(:focus-visible) + .pen-cursor { visibility: hidden; }
+.pen-cursor {
+  position: absolute;
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--color-graphite);
+  border-radius: 50%;
+  background: var(--color-ink);
+  transform: translate(-50%, -50%);
+}
+
 @media (hover: hover) {
   .option:hover:not(:has(:checked)) { background: var(--color-canvas); border-color: var(--color-graphite); }
   .primary:enabled:hover { background-color: #413d3a; }

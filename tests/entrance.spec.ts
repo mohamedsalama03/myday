@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sign } from "./signature";
 
 // Hold the actual Next.js bundles so the server-rendered entrance can be
 // inspected before hydration. The production page needs no test-only delay.
@@ -104,6 +105,7 @@ test("the centered entrance hands off to the wizard once, through preview and ba
     await expect(page.getByRole("navigation").getByRole("listitem").nth(step))
       .toHaveAttribute("aria-current", "step");
   }
+  await sign(page);
   await next("معاينة الإرسال");
   await next("العودة للمراجعة");
   await expect(page.getByRole("heading", { name: "مراجعة تفاصيل الحفل" })).toBeVisible();

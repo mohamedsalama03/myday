@@ -2,7 +2,7 @@
 
 The seven-step Arabic wedding details wizard lives at `/`. The page serves the original logo and fonts locally. The form keeps its draft in memory for the current visit. The form requests a browser warning before a reload would discard unsent changes. Reloading clears the draft.
 
-The [field audit](FIELD-AUDIT.md) maps 27 answers from the two questionnaire pages, a phone number and 5 optional follow-ups to 33 JSON keys. All 5 fields in step 1 and the 8 yes/no questions are required. The other controls are optional. The interface displays Western digits (0–9).
+The [field audit](FIELD-AUDIT.md) maps 27 answers from the two questionnaire pages, a phone number and 5 optional follow-ups to 33 answer keys. All 5 fields in step 1, the 8 yes/no questions and the final signature are required. The other controls are optional. The interface displays Western digits (0–9).
 
 | Step | Contents |
 | --- | --- |
@@ -12,13 +12,15 @@ The [field audit](FIELD-AUDIT.md) maps 27 answers from the two questionnaire pag
 | 4 · التصوير وفقرات الحفل | Photography, promo, band and artist |
 | 5 · تفاصيل إطلالتكِ | Makeup artist, برايفت booking, فستان الزفاف (الفيلو) and bouquet |
 | 6 · لمساتكِ الأخيرة | Décor, bride’s notes and general notes |
-| 7 · مراجعة تفاصيل الحفل | Six editable sections, then local preview or confirmed delivery |
+| 7 · مراجعة تفاصيل الحفل | Six editable sections, a required handwritten signature, then preview or submission |
+
+At the end of step 7, the bride signs beneath «أقرّ بصحة جميع البيانات والتفاصيل المذكورة أعلاه» using a finger, stylus or mouse. She can choose «مسح التوقيع» to clear the pad and sign again. Both preview and submission require a signature. Changing a reviewed answer clears the signature. Cancelling an edit, returning from preview or retrying a failed submission preserves it.
 
 ## Local preview
 
 Use Node.js 22 or 24 and npm. Install with `npm ci`, then run `npm run dev -- --hostname 127.0.0.1 --port 3100` and open [the wizard](http://127.0.0.1:3100/).
 
-Without a submission path the review button reads «معاينة الإرسال». It opens a read-only copy of the answers, displays «هذه معاينة فقط. لم تُرسل التفاصيل إلى القاعة.» and allows returning to review. The preview sends no form data and saves no notes to browser storage.
+Without a submission path the review button reads «معاينة الإرسال». It opens a read-only copy of the answers and signature, displays «هذه معاينة فقط. لم تُرسل التفاصيل إلى القاعة.» and allows returning to review. The preview keeps the answers and signature in memory only and sends no form data.
 
 ## Initial loading
 
@@ -36,8 +38,9 @@ No booking service or submission endpoint is included. Once the hall has a recei
 WEDDING_SUBMISSION_PATH=/api/wedding-details
 ```
 
-The path is visible to the browser. Keep credentials out of it. The browser sends a JSON POST from the review screen using [submitDetails](app/submission.ts). The request uses the **output** of [detailsSchema](app/details.ts). Its input includes unprocessed form values such as number strings.
+The path is visible to the browser. Keep credentials out of it. The browser sends a JSON POST from the review screen using [submitDetails](app/submission.ts). The request combines the validated answers from [detailsSchema](app/details.ts) with a required `signature` key, for up to 34 keys in total.
 
+- `signature` is a PNG data URL beginning with `data:image/png;base64,`. The receiving service should validate the image and save it with the corresponding answers.
 - `bandName`, `brideNotes` and `generalNotes` are trimmed strings. Empty answers remain empty strings. Internal line breaks are preserved.
 - `hasArtist`, `preventPhotography`, `useMensMajlis`, `hasDinnerSupervisor`, `useBridalSuite`, `wantsHospitality`, `wantsCustomDecor` and `isPrivate` are independent booleans. The value `false` is sent for لا.
 - `brideName` must contain a nonblank name. `weddingDate` must be a valid calendar date in YYYY-MM-DD format.

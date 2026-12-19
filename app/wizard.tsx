@@ -10,6 +10,7 @@ import { StepFields } from "./fields";
 import { Arrow } from "./icons";
 import { Progress } from "./progress";
 import Review from "./review";
+import SignaturePad from "./signature";
 import { submitDetails } from "./submission";
 import { usePageReady } from "./entrance";
 import { LoadingRule } from "./brand";
@@ -32,6 +33,10 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
   // Rollback uses the unfiltered draft, including temporarily hidden details.
   const edit = useRef<{ section: Section; draft: Draft } | null>(null);
   const [review, setReview] = useState<Details | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [signature, setSignature] = useState<{ ink: Path2D; answers: Details } | null>(null);
+  const [signatureError, setSignatureError] = useState("");
+  const [drawing, setDrawing] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const pendingFocus = useRef<string | null>(null);
   const submitting = useRef(false);
@@ -86,6 +91,7 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
 
   function navigate(next: Step, focus = "step-title") {
     methods.clearErrors();
+    setDrawing(false);
     pendingFocus.current = focus;
     setBackward(next < step);
     setStep(next);
@@ -149,12 +155,24 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
       }
       return;
     }
+    // Compare the actual reviewed answers, excluding hidden and trimmed draft values.
+    if (signature && JSON.stringify(signature.answers) !== JSON.stringify(result.data)) {
+      setSignature(null);
+      setSignatureError("تغيّرت بعض الإجابات. راجعيها ووقّعي من جديد.");
+    }
     setReview(result.data);
     returnToSummary();
   }
 
   async function send() {
-    if (!review || step !== reviewStep || submitting.current) return;
+    if (!review || step !== reviewStep || submitting.current || drawing) return;
+    const canvas = canvasRef.current;
+    if (!signature || !canvas) {
+      setSignatureError(current => current || "وقّعي داخل المربّع للمتابعة.");
+      canvas?.focus({ preventScroll: true });
+      canvas?.scrollIntoView({ block: "center" });
+      return;
+    }
     if (!submissionPath) {
       pendingFocus.current = "preview-title";
       setStatus("preview");
@@ -163,8 +181,9 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
     submitting.current = true;
     setStatus("sending");
     try {
-      const received = await submitDetails(submissionPath, review);
+      const received = await submitDetails(submissionPath, { ...review, signature: canvas.toDataURL("image/png") });
       if (received) {
+        setSignature(null);
         pendingFocus.current = "receipt-title";
         setStatus("received");
       } else {
@@ -186,7 +205,7 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
     );
   }
 
-  if (status === "preview" && review) {
+  if (status === "preview" && review && signature) {
     return (
       <>
         <header className="masthead text-center">
@@ -195,6 +214,7 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
         </header>
         <div className="transition-in grow">
           <Review details={review} />
+          <SignaturePad canvasRef={canvasRef} ink={signature.ink} />
         </div>
         <footer className="actions">
           <button type="button" className="primary w-full" onClick={() => navigate(reviewStep)}>
@@ -229,7 +249,23 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
           {step !== reviewStep ? (
             <StepFields step={step} />
           ) : (
-            review && <Review details={review} onEdit={sending ? undefined : startEdit} />
+            review && (
+              <>
+                <Review details={review} onEdit={sending ? undefined : startEdit} />
+                <SignaturePad
+                  canvasRef={canvasRef}
+                  ink={signature?.ink ?? null}
+                  error={signatureError}
+                  disabled={sending}
+                  onDrawing={setDrawing}
+                  onChange={ink => {
+                    setSignature(ink ? { ink, answers: review } : null);
+                    setSignatureError("");
+                    setStatus("idle");
+                  }}
+                />
+              </>
+            )
           )}
         </div>
 
@@ -249,7 +285,7 @@ export default function Wizard({ submissionPath }: { submissionPath: string | nu
               </button>
             )}
             {step === reviewStep ? (
-              <button key="send" type="button" className="primary" onClick={send} disabled={sending}>
+              <button key="send" type="button" className="primary" onClick={send} disabled={sending || drawing}>
                 {submitLabel(status, !submissionPath)}
                 {sending && <LoadingRule />}
               </button>

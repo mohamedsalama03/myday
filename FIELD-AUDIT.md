@@ -16,7 +16,7 @@ The seven-step form has **33 distinct answer keys** covering 27 answers from the
 
 **Paper A** begins with اسم العروسة and supplies 19 answers. The paper asks for a child count and names on one line. The revised form collects only the count. The chocolate line retains a description and a serving choice. **Paper B** begins with اسم الفرقة and supplies 8 answers, including two separate notes. **Digital** identifies the 5 additional fields already present in the five-step wizard. Printed labels are normalized for spacing and spelling.
 
-Priority explains the order within a section. The 5 details in step 1 and the 8 yes/no questions are required. All other fields are optional. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
+Priority explains the order within a section. The 5 details in step 1 and the 8 yes/no questions are required. All other answers in the table are optional. Each conditional field follows its parent. The same visibility rules apply to the form and the review.
 
 | Field name | Previous step | New step | Priority | Conditional behavior | Input | Required? | Paper field | JSON key |
 | --- | ---: | ---: | --- | --- | --- | --- | --- | --- |
@@ -53,6 +53,12 @@ Priority explains the order within a section. The 5 details in step 1 and the 8 
 | تفاصيل الديكور المطلوب | 3 | 6 | Conditional detail | Only when custom décor is requested | Multiline | No | Digital | `decorDetails` |
 | ملاحظات العروس | 4 | 6 | Optional notes | Always visible, separate from general notes | Multiline | No | B · ملاحظات العروسة | `brideNotes` |
 | ملاحظات عامة | 4 | 6 | Optional notes | Always visible. The hint reflects the selected services | Multiline | No | B · الملاحظات | `generalNotes` |
+
+## Step 7 · Required signature
+
+After all 6 review sections, the bride signs beneath «أقرّ بصحة جميع البيانات والتفاصيل المذكورة أعلاه». The pad accepts touch, stylus or mouse input. Choosing «مسح التوقيع» clears the pad. Preview and submission both require a signature.
+
+Changing a reviewed answer requires a fresh signature. Cancelling an edit, returning from preview or retrying a failed submission keeps the signature in memory. Reloading clears it. A configured submission adds `signature` as a PNG data URL alongside the 33 possible answer keys. Local preview sends neither the answers nor the signature.
 
 ## Draft, review and submission rules
 
